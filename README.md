@@ -5,9 +5,9 @@
 <p align="center">🌐 <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <a href="pom.xml"><img src="https://img.shields.io/badge/Java-17-c58236?style=flat-square&amp;labelColor=555555&amp;logo=openjdk&amp;logoColor=white" alt="Java 17 build target"></a>
-  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot-3.5.5-52945a?style=flat-square&amp;labelColor=555555&amp;logo=springboot&amp;logoColor=white" alt="Spring Boot 3.5.5"></a>
-  <a href="smartorm/pom.xml"><img src="https://img.shields.io/badge/MyBatis--Plus-3.5.14-456e91?style=flat-square&amp;labelColor=555555" alt="MyBatis-Plus 3.5.14"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Java-17%20target-b95413?style=flat-square&amp;labelColor=555555" alt="Java 17 compilation target"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot-3.5.5%20build-4b7f2a?style=flat-square&amp;labelColor=555555" alt="Spring Boot 3.5.5 build dependency"></a>
+  <a href="smartorm/pom.xml"><img src="https://img.shields.io/badge/MyBatis--Plus-3.5.14%20build-456e91?style=flat-square&amp;labelColor=555555" alt="MyBatis-Plus 3.5.14 build dependency"></a>
   <a href="https://github.com/forgottenlab/smartorm/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/smartorm/test.yml?branch=main&amp;style=flat-square&amp;label=Tests" alt="Tests workflow status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="Apache 2.0 license"></a>
 </p>
