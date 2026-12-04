@@ -1,0 +1,21 @@
+# SmartORM
+
+> Opt-in annotation-driven enhancements for Spring Boot and MyBatis-Plus.
+
+SmartORM keeps application-owned MyBatis infrastructure and Mapper scanning. The build manifest gives development coordinates. Consult the project release records and testing guide for publication and verification evidence.
+
+## Project and integration
+
+- [English README](https://raw.githubusercontent.com/forgottenlab/smartorm/main/README.md): Capabilities, limitations and documentation entry point.
+- [Simplified Chinese README](https://raw.githubusercontent.com/forgottenlab/smartorm/main/README.zh-CN.md): Project entry point in Chinese.
+- [Getting started](https://raw.githubusercontent.com/forgottenlab/smartorm/main/docs/getting-started.md): Local installation and Mapper registration.
+- [Architecture](https://raw.githubusercontent.com/forgottenlab/smartorm/main/docs/architecture.md): Runtime pipeline and module responsibilities.
+- [Compatibility](https://raw.githubusercontent.com/forgottenlab/smartorm/main/docs/compatibility.md): Tested combinations and evidence gaps.
+
+## Verification and changes
+
+- [Safety](https://raw.githubusercontent.com/forgottenlab/smartorm/main/docs/safety.md): Mutation guard and application responsibilities.
+- [Testing at the pilot baseline](https://raw.githubusercontent.com/forgottenlab/smartorm/11e8da6a34d65d5c5b7db8cca95eefb2f63226bc/docs/testing.md): Fixed evidence across CI and local checks.
+- [Changelog](https://raw.githubusercontent.com/forgottenlab/smartorm/main/CHANGELOG.md): Versioned changes and development status.
+- [GitHub Releases](https://github.com/forgottenlab/smartorm/releases): Published releases.
+- [Roadmap](https://raw.githubusercontent.com/forgottenlab/smartorm/main/docs/roadmap.md): Planned capabilities.

@@ -1,18 +1,16 @@
-<div align="center">
+<h1 align="center">SmartORM</h1>
 
-# SmartORM
+<p align="center">Opt-in, annotation-driven enhancements for Spring Boot and MyBatis-Plus.</p>
 
-**Opt-in, annotation-driven enhancements for Spring Boot and MyBatis-Plus.**
+<p align="center">🌐 <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-[English](README.md) · [简体中文](README.zh-CN.md)
-
-[![Test](https://github.com/forgottenlab/smartorm/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/forgottenlab/smartorm/actions/workflows/test.yml)
-![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot 3.5.5](https://img.shields.io/badge/Spring%20Boot-3.5.5-6DB33F?logo=springboot&logoColor=white)
-![MyBatis--Plus 3.5.14](https://img.shields.io/badge/MyBatis--Plus-3.5.14-1F6FEB)
-[![Apache License 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-
-</div>
+<p align="center">
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Java-17-c58236?style=flat-square&amp;labelColor=555555&amp;logo=openjdk&amp;logoColor=white" alt="Java 17 build target"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot-3.5.5-52945a?style=flat-square&amp;labelColor=555555&amp;logo=springboot&amp;logoColor=white" alt="Spring Boot 3.5.5"></a>
+  <a href="smartorm/pom.xml"><img src="https://img.shields.io/badge/MyBatis--Plus-3.5.14-456e91?style=flat-square&amp;labelColor=555555" alt="MyBatis-Plus 3.5.14"></a>
+  <a href="https://github.com/forgottenlab/smartorm/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/smartorm/test.yml?branch=main&amp;style=flat-square&amp;label=Tests" alt="Tests workflow status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="Apache 2.0 license"></a>
+</p>
 
 ## ✨ Why SmartORM?
 
@@ -21,7 +19,7 @@ SmartORM is an opt-in, annotation-driven enhancement library for MyBatis-Plus ap
 It removes repetitive, fixed-shape Mapper code while preserving the MyBatis-Plus programming model and its escape hatches. Adoption is incremental: choose one Mapper and one method, keep existing paths beside it, and roll back without redesigning the application.
 
 > [!NOTE]
-> SmartORM 2.0.x remains the verified release foundation. The current 2.1.x development line on `main` adds a locally installable Spring Boot Starter, but neither artifact has been published to Maven Central.
+> The [changelog](CHANGELOG.md) records the verified 2.0.x foundation. The current [Maven build](pom.xml) uses `2.1.0-SNAPSHOT`. Follow [Getting Started](docs/getting-started.md) to install core and the Starter from source. Check the [release history](https://github.com/forgottenlab/smartorm/releases) for GitHub publications.
 
 ## 🚀 What It Provides
 
@@ -142,18 +140,7 @@ SmartORM now uses a parent reactor with `smartorm` and the combined `smartorm-sp
 
 ## 📚 Documentation
 
-| Topic | English | 简体中文 |
-|---|---|---|
-| Getting Started | [Guide](docs/getting-started.md) | [指南](docs/getting-started.zh-CN.md) |
-| Migration | [Guide](docs/migration-from-mybatis-plus.md) | [指南](docs/migration-from-mybatis-plus.zh-CN.md) |
-| Safety | [Guide](docs/safety.md) | [指南](docs/safety.zh-CN.md) |
-| Testing | [Evidence](docs/testing.md) | [证据](docs/testing.zh-CN.md) |
-| Architecture | [Current boundaries](docs/architecture.md) | [当前边界](docs/architecture.zh-CN.md) |
-| Compatibility | [Matrix](docs/compatibility.md) | [矩阵](docs/compatibility.zh-CN.md) |
-| Roadmap | [Planned direction](docs/roadmap.md) | [规划方向](docs/roadmap.zh-CN.md) |
-| Release Checklist | [Preflight](docs/release-checklist.md) | [发布预检](docs/release-checklist.zh-CN.md) |
-
-See also the [Changelog](CHANGELOG.md).
+Use the [documentation index](docs/README.md) for setup, migration, architecture, safety and verification. See the [changelog](CHANGELOG.md) for versioned changes.
 
 ## 🗺️ Roadmap
 

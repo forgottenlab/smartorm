@@ -1,18 +1,16 @@
-<div align="center">
+<h1 align="center">SmartORM</h1>
 
-# SmartORM
+<p align="center">面向 Spring Boot 与 MyBatis-Plus 的可渐进接入、注解驱动增强库。</p>
 
-**面向 Spring Boot 与 MyBatis-Plus 的可渐进接入、注解驱动增强库。**
+<p align="center">🌐 <a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-[English](README.md) · [简体中文](README.zh-CN.md)
-
-[![Test](https://github.com/forgottenlab/smartorm/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/forgottenlab/smartorm/actions/workflows/test.yml)
-![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot 3.5.5](https://img.shields.io/badge/Spring%20Boot-3.5.5-6DB33F?logo=springboot&logoColor=white)
-![MyBatis--Plus 3.5.14](https://img.shields.io/badge/MyBatis--Plus-3.5.14-1F6FEB)
-[![Apache License 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-
-</div>
+<p align="center">
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Java-17-c58236?style=flat-square&amp;labelColor=555555&amp;logo=openjdk&amp;logoColor=white" alt="Java 17 构建目标"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Spring%20Boot-3.5.5-52945a?style=flat-square&amp;labelColor=555555&amp;logo=springboot&amp;logoColor=white" alt="Spring Boot 3.5.5"></a>
+  <a href="smartorm/pom.xml"><img src="https://img.shields.io/badge/MyBatis--Plus-3.5.14-456e91?style=flat-square&amp;labelColor=555555" alt="MyBatis-Plus 3.5.14"></a>
+  <a href="https://github.com/forgottenlab/smartorm/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/smartorm/test.yml?branch=main&amp;style=flat-square&amp;label=Tests" alt="Tests 工作流状态"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="Apache 2.0 许可证"></a>
+</p>
 
 ## ✨ 为什么选择 SmartORM？
 
@@ -21,7 +19,7 @@ SmartORM 是一个面向 Spring Boot 与 MyBatis-Plus 的可渐进接入、注�
 它用于减少固定形态的重复 Mapper 代码，同时保留 MyBatis-Plus 的编程模型与原有扩展路径。接入过程可以渐进完成：先选择一个 Mapper、一个方法，保留原实现并行对照，需要时也能回滚，而不必重构整个应用。
 
 > [!NOTE]
-> SmartORM 2.0.x 仍是已验证的发布基础。当前 `main` 上的 2.1.x 开发线已增加可本地安装的 Spring Boot Starter，但两个 artifact 都尚未发布到 Maven Central。
+> [变更日志](CHANGELOG.md)记录了 2.0.x 的验证基础。当前 [Maven 构建](pom.xml)使用 `2.1.0-SNAPSHOT`。按[快速开始](docs/getting-started.zh-CN.md)从源码安装 core 与 Starter；项目的[发布记录](https://github.com/forgottenlab/smartorm/releases)可用于核对是否已有 GitHub Release。
 
 ## 🚀 当前能力
 
@@ -142,18 +140,7 @@ SmartORM 现在使用包含 `smartorm` 与合并式 `smartorm-spring-boot-starte
 
 ## 📚 文档导航
 
-| 主题 | English | 简体中文 |
-|---|---|---|
-| 快速开始 | [Guide](docs/getting-started.md) | [指南](docs/getting-started.zh-CN.md) |
-| 迁移 | [Guide](docs/migration-from-mybatis-plus.md) | [指南](docs/migration-from-mybatis-plus.zh-CN.md) |
-| 安全 | [Guide](docs/safety.md) | [指南](docs/safety.zh-CN.md) |
-| 测试 | [Evidence](docs/testing.md) | [证据](docs/testing.zh-CN.md) |
-| 架构 | [Current boundaries](docs/architecture.md) | [当前边界](docs/architecture.zh-CN.md) |
-| 兼容性 | [Matrix](docs/compatibility.md) | [矩阵](docs/compatibility.zh-CN.md) |
-| 路线图 | [Planned direction](docs/roadmap.md) | [规划方向](docs/roadmap.zh-CN.md) |
-| 发布检查清单 | [Preflight](docs/release-checklist.md) | [发布预检](docs/release-checklist.zh-CN.md) |
-
-另见[更新日志](CHANGELOG.md)。
+从[文档目录](docs/README.zh-CN.md)进入配置、迁移、架构、安全和验证资料。版本变化见[变更日志](CHANGELOG.md)。
 
 ## 🗺️ 路线图
 
