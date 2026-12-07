@@ -44,6 +44,7 @@ jobs:
       - name: Run database-free tests
         id: db_free
         run: |
+          rm -rf smartorm/target/surefire-reports
           mvn -B \
             -pl smartorm \
             -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest \
@@ -55,21 +56,19 @@ jobs:
       - name: Run Starter auto-configuration tests
         id: starter
         run: |
+          rm -rf \
+            smartorm/target/surefire-reports \
+            smartorm-spring-boot-starter/target/surefire-reports
           mvn -B \
             -pl smartorm-spring-boot-starter \
             -am \
             -Dtest=SmartOrmAutoConfigurationTest \
             -Dsurefire.failIfNoSpecifiedTests=false \
             test
-          if [ -d smartorm-spring-boot-starter/target/surefire-reports ]; then
-            mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter"
-            cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
-              "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter/"
-          fi
-          if [ -d smartorm/target/surefire-reports ]; then
-            mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm"
-            cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/starter/smartorm/"
-          fi
+          # Preserve only the Starter module reports for this stage.
+          mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter"
+          cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
+            "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter/"
           find "$CI_EVIDENCE_ROOT/surefire/starter" -name 'TEST-*.xml' | sort
 
       - name: Validate MySQL Compose configuration
@@ -81,6 +80,7 @@ jobs:
       - name: Run database tests
         id: database
         run: |
+          rm -rf smartorm/target/surefire-reports
           mvn -B \
             -pl smartorm \
             -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest \
