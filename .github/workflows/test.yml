@@ -17,6 +17,7 @@ jobs:
       SMARTORM_TEST_DB_USERNAME: smartorm_ci
       SMARTORM_TEST_DB_PASSWORD: smartorm-ci-test-only
       SMARTORM_TEST_DB_PORT: "13316"
+      CI_EVIDENCE_ROOT: ${{ github.workspace }}/ci-evidence
 
     steps:
       - name: Check out repository
@@ -29,23 +30,35 @@ jobs:
           java-version: "17"
           cache: maven
 
+      - name: Prepare evidence directories
+        run: |
+          mkdir -p \
+            "$CI_EVIDENCE_ROOT/surefire/db-free" \
+            "$CI_EVIDENCE_ROOT/surefire/starter" \
+            "$CI_EVIDENCE_ROOT/surefire/database"
+
       - name: Compile tests
+        id: compile
         run: mvn -B test-compile
 
       - name: Run database-free tests
+        id: db_free
         run: >-
           mvn -B
           -pl smartorm
           -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest
+          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/db-free
           test
 
       - name: Run Starter auto-configuration tests
+        id: starter
         run: >-
           mvn -B
           -pl smartorm-spring-boot-starter
           -am
           -Dtest=SmartOrmAutoConfigurationTest
           -Dsurefire.failIfNoSpecifiedTests=false
+          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/starter
           test
 
       - name: Validate MySQL Compose configuration
@@ -55,22 +68,38 @@ jobs:
         run: docker compose -p smartorm-ci -f docker-compose.test.yml up -d --wait
 
       - name: Run database tests
+        id: database
         run: >-
           mvn -B
           -pl smartorm
           -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest
+          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/database
           test
 
       - name: Package without rerunning tests
+        id: package
         run: mvn -B -DskipTests package
 
-      - name: Upload Surefire reports
+      - name: Upload per-stage Surefire reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: "**/target/surefire-reports/"
+          path: ci-evidence/surefire/
           if-no-files-found: warn
+
+      - name: Write Job Summary from preserved reports
+        if: always()
+        env:
+          STAGE_DB_FREE: ${{ steps.db_free.outcome }}
+          STAGE_STARTER: ${{ steps.starter.outcome }}
+          STAGE_DATABASE: ${{ steps.database.outcome }}
+        run: |
+          python3 .github/scripts/summarize_surefire_job_summary.py \
+            --evidence-root "$CI_EVIDENCE_ROOT" \
+            --stages db-free,starter,database \
+            --stage-outcomes "db-free=${STAGE_DB_FREE},starter=${STAGE_STARTER},database=${STAGE_DATABASE}" \
+            --out "$CI_EVIDENCE_ROOT/job-summary.md"
 
       - name: Remove disposable MySQL state
         if: always()
