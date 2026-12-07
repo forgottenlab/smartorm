@@ -43,23 +43,34 @@ jobs:
 
       - name: Run database-free tests
         id: db_free
-        run: >-
-          mvn -B
-          -pl smartorm
-          -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest
-          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/db-free
-          test
+        run: |
+          mvn -B \
+            -pl smartorm \
+            -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest \
+            test
+          mkdir -p "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm"
+          cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm/"
+          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | sort
 
       - name: Run Starter auto-configuration tests
         id: starter
-        run: >-
-          mvn -B
-          -pl smartorm-spring-boot-starter
-          -am
-          -Dtest=SmartOrmAutoConfigurationTest
-          -Dsurefire.failIfNoSpecifiedTests=false
-          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/starter
-          test
+        run: |
+          mvn -B \
+            -pl smartorm-spring-boot-starter \
+            -am \
+            -Dtest=SmartOrmAutoConfigurationTest \
+            -Dsurefire.failIfNoSpecifiedTests=false \
+            test
+          if [ -d smartorm-spring-boot-starter/target/surefire-reports ]; then
+            mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter"
+            cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
+              "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter/"
+          fi
+          if [ -d smartorm/target/surefire-reports ]; then
+            mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm"
+            cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/starter/smartorm/"
+          fi
+          find "$CI_EVIDENCE_ROOT/surefire/starter" -name 'TEST-*.xml' | sort
 
       - name: Validate MySQL Compose configuration
         run: docker compose -p smartorm-ci -f docker-compose.test.yml config --quiet
@@ -69,24 +80,22 @@ jobs:
 
       - name: Run database tests
         id: database
-        run: >-
-          mvn -B
-          -pl smartorm
-          -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest
-          -Dsurefire.reportsDirectory=${CI_EVIDENCE_ROOT}/surefire/database
-          test
+        run: |
+          mvn -B \
+            -pl smartorm \
+            -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest \
+            test
+          mkdir -p "$CI_EVIDENCE_ROOT/surefire/database/smartorm"
+          cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/database/smartorm/"
+          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | sort
+          echo "Overwrite check: db-free XML count after database stage:"
+          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | wc -l
+          echo "database XML count:"
+          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | wc -l
 
       - name: Package without rerunning tests
         id: package
         run: mvn -B -DskipTests package
-
-      - name: Upload per-stage Surefire reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: surefire-reports
-          path: ci-evidence/surefire/
-          if-no-files-found: warn
 
       - name: Write Job Summary from preserved reports
         if: always()
@@ -100,6 +109,24 @@ jobs:
             --stages db-free,starter,database \
             --stage-outcomes "db-free=${STAGE_DB_FREE},starter=${STAGE_STARTER},database=${STAGE_DATABASE}" \
             --out "$CI_EVIDENCE_ROOT/job-summary.md"
+          echo "---- job-summary.md ----"
+          cat "$CI_EVIDENCE_ROOT/job-summary.md"
+
+      - name: Upload per-stage Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: ci-evidence/surefire/
+          if-no-files-found: error
+
+      - name: Upload Job Summary markdown
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-summary-markdown
+          path: ci-evidence/job-summary.md
+          if-no-files-found: error
 
       - name: Remove disposable MySQL state
         if: always()
