@@ -3,6 +3,21 @@
 
 Does not change test selection or gate semantics. Reads only preserved report
 directories written by the workflow.
+
+Status口径 (highest applicable wins after missing/not-run overrides):
+- missing-report: no TEST-*.xml under the stage directory
+- not-run: step outcome is skipped/cancelled/not-run and no reports (set by caller)
+- parse-error: every XML file failed to parse
+- partial-parse-error: some XML parsed, at least one parse error
+- failed: parsed suites report failures>0 or errors>0
+- duplicate-warning: duplicate suite names among successfully parsed suites
+- skipped: all parsed tests are skipped (tests == skipped > 0)
+- success: parsed suites with no failures/errors/parse-errors
+
+Counting口径:
+- Suites column counts every collected suite row (including unreadable rows).
+- Tests/Passed/Failed/Errors/Skipped sums only successfully parsed suites.
+- Unreadable files contribute 0 to numeric totals and note=parse-error:<Exc>.
 """
 from __future__ import annotations
 
@@ -31,6 +46,7 @@ def parse_suite(path: Path) -> dict:
         "errors": errors,
         "skipped": skipped,
         "time": suite.attrib.get("time", ""),
+        "note": "ok",
     }
 
 
@@ -47,6 +63,8 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
         "errors": 0,
         "skipped": 0,
         "files": 0,
+        "parse_errors": 0,
+        "parsed_suites": 0,
     }
     if not stage_dir.is_dir():
         return result
@@ -61,25 +79,28 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
         try:
             row = parse_suite(f)
         except Exception as exc:  # noqa: BLE001 - report boundary
+            result["parse_errors"] += 1
             result["suites"].append(
                 {
+                    "source": str(f),
                     "name": "(unreadable)",
                     "tests": 0,
                     "passed": 0,
                     "failures": 0,
                     "errors": 0,
                     "skipped": 0,
+                    "time": "",
                     "note": f"parse-error:{type(exc).__name__}",
-                    "source": str(f),
                 }
             )
             continue
+
+        result["parsed_suites"] += 1
         if row["name"] in by_name:
             result["duplicates"].append(
                 f"{row['name']} <- {by_name[row['name']]} then {row['source']}"
             )
         by_name[row["name"]] = row["source"]
-        row["note"] = "ok"
         result["suites"].append(row)
         result["tests"] += row["tests"]
         result["passed"] += row["passed"]
@@ -87,11 +108,20 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
         result["errors"] += row["errors"]
         result["skipped"] += row["skipped"]
 
-    if result["failures"] or result["errors"]:
+    if result["parse_errors"] and result["parsed_suites"] == 0:
+        result["status"] = "parse-error"
+    elif result["parse_errors"] and result["parsed_suites"] > 0:
+        result["status"] = "partial-parse-error"
+    elif result["failures"] or result["errors"]:
         result["status"] = "failed"
     elif result["duplicates"]:
         result["status"] = "duplicate-warning"
-    elif result["skipped"] and result["passed"] == 0 and result["tests"] == result["skipped"]:
+    elif (
+        result["skipped"]
+        and result["passed"] == 0
+        and result["tests"] == result["skipped"]
+        and result["tests"] > 0
+    ):
         result["status"] = "skipped"
     else:
         result["status"] = "success"
@@ -100,23 +130,10 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument(
-        "--evidence-root",
-        required=True,
-        help="Root containing per-stage Surefire directories",
-    )
-    ap.add_argument(
-        "--stages",
-        required=True,
-        help="Comma-separated stage ids under evidence-root/surefire/<id>",
-    )
-    ap.add_argument(
-        "--stage-outcomes",
-        default="",
-        help="Comma-separated stage=outcome pairs from workflow steps "
-        "(success|failure|skipped|cancelled|not-run)",
-    )
-    ap.add_argument("--out", default="", help="Optional markdown output path")
+    ap.add_argument("--evidence-root", required=True)
+    ap.add_argument("--stages", required=True)
+    ap.add_argument("--stage-outcomes", default="")
+    ap.add_argument("--out", default="")
     args = ap.parse_args()
 
     evidence_root = Path(args.evidence_root)
@@ -163,23 +180,21 @@ def main() -> None:
 
     any_failed_reports = False
     any_missing_when_needed = False
+    any_parse_issues = False
     stage_results = []
     for stage_id in stage_ids:
         stage_dir = evidence_root / "surefire" / stage_id
         summary = summarize_stage(stage_id, stage_dir)
         step_out = outcomes.get(stage_id, "unknown")
-        # If the step did not run / was skipped / cancelled, missing reports are expected.
-        if step_out in {"skipped", "cancelled", "not-run"}:
-            if summary["files"] == 0:
-                summary["status"] = "not-run"
-        if step_out == "failure" and summary["files"] == 0:
-            summary["status"] = "missing-report"
-            any_missing_when_needed = True
-        if step_out == "success" and summary["files"] == 0:
+        if step_out in {"skipped", "cancelled", "not-run"} and summary["files"] == 0:
+            summary["status"] = "not-run"
+        if step_out in {"failure", "success"} and summary["files"] == 0:
             summary["status"] = "missing-report"
             any_missing_when_needed = True
         if summary["status"] == "failed":
             any_failed_reports = True
+        if summary["status"] in {"parse-error", "partial-parse-error"}:
+            any_parse_issues = True
         stage_results.append((step_out, summary))
         lines.append(
             f"| `{stage_id}` | {step_out} | {summary['status']} | {len(summary['suites'])} | "
@@ -210,6 +225,12 @@ def main() -> None:
             lines.append("Duplicate suite names in this stage (would be ambiguous if flattened):")
             for d in summary["duplicates"]:
                 lines.append(f"- {d}")
+        if summary["parse_errors"]:
+            lines.append("")
+            lines.append(
+                f"- Parse errors in this stage: {summary['parse_errors']} "
+                f"(parsed suites: {summary['parsed_suites']})"
+            )
         lines.append("")
 
     lines.append("### Consistency notes")
@@ -223,6 +244,10 @@ def main() -> None:
     lines.append(
         "- CI pass is not package publish and is not a full compatibility claim."
     )
+    lines.append(
+        "- Status口径: missing-report / not-run / parse-error / partial-parse-error / "
+        "failed / duplicate-warning / skipped / success."
+    )
     if any_missing_when_needed:
         lines.append(
             "- At least one executed stage left no Surefire XML; treat report coverage as incomplete."
@@ -230,6 +255,10 @@ def main() -> None:
     if any_failed_reports:
         lines.append(
             "- Parsed Surefire data includes failures/errors; confirm against the failing step logs."
+        )
+    if any_parse_issues:
+        lines.append(
+            "- One or more Surefire XML files could not be parsed; numeric totals omit those files."
         )
     lines.append("")
 

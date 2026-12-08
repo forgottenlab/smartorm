@@ -44,18 +44,27 @@ jobs:
       - name: Run database-free tests
         id: db_free
         run: |
+          set +e
           rm -rf smartorm/target/surefire-reports
           mvn -B \
             -pl smartorm \
             -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest \
             test
-          mkdir -p "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm"
-          cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm/"
-          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | sort
+          status=$?
+          set -e
+          # Preserve reports even when mvn failed (bash -e otherwise skips the copy).
+          if [ -d smartorm/target/surefire-reports ]; then
+            mkdir -p "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm"
+            cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/db-free/smartorm/" || true
+          fi
+          echo "Preserved db-free reports:"
+          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | sort || true
+          exit $status
 
       - name: Run Starter auto-configuration tests
         id: starter
         run: |
+          set +e
           rm -rf \
             smartorm/target/surefire-reports \
             smartorm-spring-boot-starter/target/surefire-reports
@@ -65,11 +74,17 @@ jobs:
             -Dtest=SmartOrmAutoConfigurationTest \
             -Dsurefire.failIfNoSpecifiedTests=false \
             test
+          status=$?
+          set -e
           # Preserve only the Starter module reports for this stage.
-          mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter"
-          cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
-            "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter/"
-          find "$CI_EVIDENCE_ROOT/surefire/starter" -name 'TEST-*.xml' | sort
+          if [ -d smartorm-spring-boot-starter/target/surefire-reports ]; then
+            mkdir -p "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter"
+            cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
+              "$CI_EVIDENCE_ROOT/surefire/starter/smartorm-spring-boot-starter/" || true
+          fi
+          echo "Preserved starter reports:"
+          find "$CI_EVIDENCE_ROOT/surefire/starter" -name 'TEST-*.xml' | sort || true
+          exit $status
 
       - name: Validate MySQL Compose configuration
         run: docker compose -p smartorm-ci -f docker-compose.test.yml config --quiet
@@ -80,18 +95,25 @@ jobs:
       - name: Run database tests
         id: database
         run: |
+          set +e
           rm -rf smartorm/target/surefire-reports
           mvn -B \
             -pl smartorm \
             -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest \
             test
-          mkdir -p "$CI_EVIDENCE_ROOT/surefire/database/smartorm"
-          cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/database/smartorm/"
-          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | sort
+          status=$?
+          set -e
+          if [ -d smartorm/target/surefire-reports ]; then
+            mkdir -p "$CI_EVIDENCE_ROOT/surefire/database/smartorm"
+            cp -a smartorm/target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/database/smartorm/" || true
+          fi
+          echo "Preserved database reports:"
+          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | sort || true
           echo "Overwrite check: db-free XML count after database stage:"
-          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | wc -l
+          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | wc -l || true
           echo "database XML count:"
-          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | wc -l
+          find "$CI_EVIDENCE_ROOT/surefire/database" -name 'TEST-*.xml' | wc -l || true
+          exit $status
 
       - name: Package without rerunning tests
         id: package
@@ -99,6 +121,7 @@ jobs:
 
       - name: Write Job Summary from preserved reports
         if: always()
+        continue-on-error: true
         env:
           STAGE_DB_FREE: ${{ steps.db_free.outcome }}
           STAGE_STARTER: ${{ steps.starter.outcome }}
@@ -114,19 +137,23 @@ jobs:
 
       - name: Upload per-stage Surefire reports
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
           path: ci-evidence/surefire/
-          if-no-files-found: error
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload Job Summary markdown
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: job-summary-markdown
           path: ci-evidence/job-summary.md
-          if-no-files-found: error
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Remove disposable MySQL state
         if: always()
