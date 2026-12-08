@@ -4,20 +4,12 @@ on:
   push:
     branches: [main, master]
   pull_request:
-  # Temporary verification hook for T-2 failure-evidence (removed after probe run).
-  workflow_dispatch:
-    inputs:
-      evidence_probe:
-        description: "Run isolated Surefire failure evidence probe (not default CI)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
   test:
-    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.evidence_probe != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -166,76 +158,3 @@ jobs:
       - name: Remove disposable MySQL state
         if: always()
         run: docker compose -p smartorm-ci -f docker-compose.test.yml down -v --remove-orphans
-
-  # TEMPORARY T-2 verification job — removed after real Actions failure-path proof.
-  # Does not change product test selection when evidence_probe is false / on PR/push.
-  failure-evidence:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.evidence_probe == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CI_EVIDENCE_ROOT: ${{ github.workspace }}/ci-evidence
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: maven
-
-      - name: Prepare evidence directories
-        run: mkdir -p "$CI_EVIDENCE_ROOT/surefire/probe"
-
-      - name: Run intentional failing Surefire fixture
-        id: probe
-        working-directory: .github/ci-evidence-probe
-        run: |
-          set +e
-          rm -rf target/surefire-reports
-          mvn -B -ntp test
-          status=$?
-          set -e
-          if [ -d target/surefire-reports ]; then
-            mkdir -p "$CI_EVIDENCE_ROOT/surefire/probe/fixture"
-            cp -a target/surefire-reports/. "$CI_EVIDENCE_ROOT/surefire/probe/fixture/" || true
-          fi
-          echo "Preserved probe reports:"
-          find "$CI_EVIDENCE_ROOT/surefire/probe" -name 'TEST-*.xml' | sort || true
-          exit $status
-
-      - name: Write Job Summary from probe reports
-        if: always()
-        continue-on-error: true
-        env:
-          STAGE_PROBE: ${{ steps.probe.outcome }}
-        run: |
-          python3 .github/scripts/summarize_surefire_job_summary.py \
-            --evidence-root "$CI_EVIDENCE_ROOT" \
-            --stages probe \
-            --stage-outcomes "probe=${STAGE_PROBE}" \
-            --out "$CI_EVIDENCE_ROOT/job-summary.md"
-          echo "---- job-summary.md ----"
-          cat "$CI_EVIDENCE_ROOT/job-summary.md"
-
-      - name: Upload probe Surefire reports
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: surefire-reports-probe
-          path: ci-evidence/surefire/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload probe Job Summary markdown
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: job-summary-markdown-probe
-          path: ci-evidence/job-summary.md
-          if-no-files-found: warn
-          retention-days: 7
