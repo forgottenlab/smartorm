@@ -4,9 +4,17 @@
 Does not change test selection or gate semantics. Reads only preserved report
 directories written by the workflow.
 
-Status口径 (highest applicable wins after missing/not-run overrides):
+Evidence marker: the workflow writes <stage>/.evidence-status when evidence
+handling failed:
+- stale-clear-failed: old Surefire reports could not be cleared before the stage
+- copy-failed: preserving the stage's Surefire reports failed
+
+Status口径 (an evidence marker wins over every other status, including missing/not-run):
+- untrusted-evidence: .evidence-status exists but is unreadable or has an unknown value
+- stale-clear-failed: marker present; any XML found is not trusted (not counted)
+- copy-failed: marker present; copied XML may be incomplete (counted as found)
 - missing-report: no TEST-*.xml under the stage directory
-- not-run: step outcome is skipped/cancelled/not-run and no reports (set by caller)
+- not-run: step outcome is skipped/cancelled/not-run and no reports (caller)
 - parse-error: every XML file failed to parse
 - partial-parse-error: some XML parsed, at least one parse error
 - failed: parsed suites report failures>0 or errors>0
@@ -50,6 +58,23 @@ def parse_suite(path: Path) -> dict:
     }
 
 
+EVIDENCE_MARKERS = {"stale-clear-failed", "copy-failed"}
+
+
+def read_evidence_marker(stage_dir: Path) -> str:
+    marker = stage_dir / ".evidence-status"
+    try:
+        if not marker.is_file():
+            return ""
+        value = marker.read_text(encoding="utf-8").strip().splitlines()
+    except OSError:
+        return "untrusted-evidence"
+    if not value:
+        return ""
+    first = value[0].strip()
+    return first if first in EVIDENCE_MARKERS else "untrusted-evidence"
+
+
 def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
     result = {
         "id": stage_id,
@@ -65,13 +90,18 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
         "files": 0,
         "parse_errors": 0,
         "parsed_suites": 0,
+        "evidence_marker": read_evidence_marker(stage_dir),
     }
-    if not stage_dir.is_dir():
+    marker = result["evidence_marker"]
+    if not stage_dir.is_dir() or marker == "stale-clear-failed":
+        # stale-clear-failed: leftovers may be old reports; do not read or count them.
+        if marker:
+            result["status"] = marker
         return result
     files = sorted(stage_dir.rglob("TEST-*.xml"))
     result["files"] = len(files)
     if not files:
-        result["status"] = "missing-report"
+        result["status"] = marker or "missing-report"
         return result
 
     by_name: dict[str, str] = {}
@@ -125,6 +155,10 @@ def summarize_stage(stage_id: str, stage_dir: Path) -> dict:
         result["status"] = "skipped"
     else:
         result["status"] = "success"
+
+    if marker:
+        # Evidence handling failed (e.g. copy-failed): never report as complete evidence.
+        result["status"] = marker
     return result
 
 
@@ -181,20 +215,27 @@ def main() -> None:
     any_failed_reports = False
     any_missing_when_needed = False
     any_parse_issues = False
+    any_evidence_problem = False
     stage_results = []
     for stage_id in stage_ids:
         stage_dir = evidence_root / "surefire" / stage_id
         summary = summarize_stage(stage_id, stage_dir)
         step_out = outcomes.get(stage_id, "unknown")
-        if step_out in {"skipped", "cancelled", "not-run"} and summary["files"] == 0:
+        if summary["evidence_marker"]:
+            # Evidence-handling failure marker takes precedence over not-run/missing.
+            if summary["files"] == 0 and step_out in {"failure", "success"}:
+                any_missing_when_needed = True
+        elif step_out in {"skipped", "cancelled", "not-run"} and summary["files"] == 0:
             summary["status"] = "not-run"
-        if step_out in {"failure", "success"} and summary["files"] == 0:
+        elif step_out in {"failure", "success"} and summary["files"] == 0:
             summary["status"] = "missing-report"
             any_missing_when_needed = True
         if summary["status"] == "failed":
             any_failed_reports = True
         if summary["status"] in {"parse-error", "partial-parse-error"}:
             any_parse_issues = True
+        if summary["evidence_marker"]:
+            any_evidence_problem = True
         stage_results.append((step_out, summary))
         lines.append(
             f"| `{stage_id}` | {step_out} | {summary['status']} | {len(summary['suites'])} | "
@@ -208,7 +249,9 @@ def main() -> None:
     for step_out, summary in stage_results:
         lines.append(f"#### `{summary['id']}`")
         lines.append("")
-        if summary["status"] in {"missing-report", "not-run"}:
+        if summary["status"] in {"missing-report", "not-run"} or (
+            summary["status"] == "stale-clear-failed" and not summary["suites"]
+        ):
             lines.append(f"- Report directory: `{summary['dir']}`")
             lines.append(f"- Status: **{summary['status']}** (step outcome: {step_out})")
             lines.append("")
@@ -245,8 +288,12 @@ def main() -> None:
         "- CI pass is not package publish and is not a full compatibility claim."
     )
     lines.append(
-        "- Status口径: missing-report / not-run / parse-error / partial-parse-error / "
-        "failed / duplicate-warning / skipped / success."
+        "- Status口径: stale-clear-failed / copy-failed / untrusted-evidence / missing-report / not-run / "
+        "parse-error / partial-parse-error / failed / duplicate-warning / skipped / success."
+    )
+    lines.append(
+        "- Evidence completeness is separate from the job gate: missing reports, failed "
+        "copies or uncleared old reports are reported as incomplete evidence, never as success."
     )
     if any_missing_when_needed:
         lines.append(
@@ -259,6 +306,11 @@ def main() -> None:
     if any_parse_issues:
         lines.append(
             "- One or more Surefire XML files could not be parsed; numeric totals omit those files."
+        )
+    if any_evidence_problem:
+        lines.append(
+            "- At least one stage is marked stale-clear-failed/copy-failed: its preserved "
+            "reports are incomplete or untrusted; do not treat its counts as complete evidence."
         )
     lines.append("")
 

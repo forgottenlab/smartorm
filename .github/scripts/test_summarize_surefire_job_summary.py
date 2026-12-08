@@ -95,5 +95,69 @@ class SummarizeStageTests(unittest.TestCase):
             self.assertEqual(result["parsed_suites"], 1)
 
 
+class EvidenceMarkerTests(unittest.TestCase):
+    def _stage(self, root: Path, marker: str | None, with_xml: bool) -> Path:
+        stage = root / "surefire" / "db-free"
+        stage.mkdir(parents=True)
+        if with_xml:
+            write_suite(stage / "smartorm" / "TEST-A.xml", "A", 5)
+        if marker is not None:
+            (stage / ".evidence-status").write_text(marker + "\n", encoding="utf-8")
+        return stage
+
+    def test_copy_failed_with_xml_is_not_success(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = self._stage(Path(tmp), "copy-failed", True)
+            result = MOD.summarize_stage("db-free", stage)
+            self.assertEqual(result["status"], "copy-failed")
+            self.assertEqual(result["tests"], 5)
+
+    def test_stale_clear_failed_does_not_count_leftovers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = self._stage(Path(tmp), "stale-clear-failed", True)
+            result = MOD.summarize_stage("db-free", stage)
+            self.assertEqual(result["status"], "stale-clear-failed")
+            self.assertEqual(result["tests"], 0)
+            self.assertEqual(result["suites"], [])
+
+    def test_unknown_marker_is_untrusted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = self._stage(Path(tmp), "garbage", True)
+            result = MOD.summarize_stage("db-free", stage)
+            self.assertEqual(result["status"], "untrusted-evidence")
+
+    def _run_main(self, root: Path, outcomes: str) -> str:
+        out = root / "summary.md"
+        argv = [
+            "summarize",
+            "--evidence-root", str(root),
+            "--stages", "db-free",
+            "--stage-outcomes", outcomes,
+            "--out", str(out),
+        ]
+        import sys
+        old_argv = sys.argv
+        sys.argv = argv
+        try:
+            MOD.main()
+        finally:
+            sys.argv = old_argv
+        return out.read_text(encoding="utf-8")
+
+    def test_main_keeps_stale_marker_over_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._stage(Path(tmp), "stale-clear-failed", False)
+            text = self._run_main(Path(tmp), "db-free=success")
+            self.assertIn("| `db-free` | success | stale-clear-failed |", text)
+            self.assertIn("do not treat its counts as complete evidence", text)
+
+    def test_main_missing_report_when_executed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._stage(Path(tmp), None, False)
+            text = self._run_main(Path(tmp), "db-free=failure")
+            self.assertIn("| `db-free` | failure | missing-report |", text)
+            self.assertIn("treat report coverage as incomplete", text)
+
+
 if __name__ == "__main__":
     unittest.main()
