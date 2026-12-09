@@ -17,6 +17,7 @@ jobs:
       SMARTORM_TEST_DB_USERNAME: smartorm_ci
       SMARTORM_TEST_DB_PASSWORD: smartorm-ci-test-only
       SMARTORM_TEST_DB_PORT: "13316"
+      CI_EVIDENCE_ROOT: ${{ github.workspace }}/ci-evidence
 
     steps:
       - name: Check out repository
@@ -29,24 +30,91 @@ jobs:
           java-version: "17"
           cache: maven
 
+      - name: Prepare evidence directories
+        continue-on-error: true
+        run: |
+          mkdir -p \
+            "$CI_EVIDENCE_ROOT/surefire/db-free" \
+            "$CI_EVIDENCE_ROOT/surefire/starter" \
+            "$CI_EVIDENCE_ROOT/surefire/database"
+
       - name: Compile tests
+        id: compile
         run: mvn -B test-compile
 
       - name: Run database-free tests
-        run: >-
-          mvn -B
-          -pl smartorm
-          -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest
-          test
+        id: db_free
+        run: |
+          # Evidence handling stays under set +e and never replaces the Maven exit code.
+          set +e
+          stage_dir="$CI_EVIDENCE_ROOT/surefire/db-free"
+          # Clear before running so old Surefire XML cannot be mistaken for this stage.
+          rm -rf smartorm/target/surefire-reports "$stage_dir"
+          stale=0
+          if [ -e smartorm/target/surefire-reports ] || [ -e "$stage_dir" ]; then
+            stale=1
+            echo "::warning::db-free: could not clear old Surefire reports; this stage's evidence is marked stale-clear-failed."
+          fi
+          mvn -B \
+            -pl smartorm \
+            -Dtest=SmartQuerySupportBindingTest,SmartMutationWhereSafetyTest,SmartNativeSqlRendererTest \
+            test
+          status=$?
+          # Preserve reports even when mvn failed (bash -e would otherwise skip the copy).
+          if [ "$stale" -eq 1 ]; then
+            mkdir -p "$stage_dir"
+            echo stale-clear-failed > "$stage_dir/.evidence-status"
+          elif [ -d smartorm/target/surefire-reports ]; then
+            if ! mkdir -p "$stage_dir/smartorm" || \
+               ! cp -a smartorm/target/surefire-reports/. "$stage_dir/smartorm/"; then
+              mkdir -p "$stage_dir"
+              echo copy-failed > "$stage_dir/.evidence-status"
+              echo "::warning::db-free: failed to preserve Surefire reports; evidence is marked copy-failed."
+            fi
+          fi
+          echo "Preserved db-free reports:"
+          find "$stage_dir" -name 'TEST-*.xml' | sort
+          exit $status
 
       - name: Run Starter auto-configuration tests
-        run: >-
-          mvn -B
-          -pl smartorm-spring-boot-starter
-          -am
-          -Dtest=SmartOrmAutoConfigurationTest
-          -Dsurefire.failIfNoSpecifiedTests=false
-          test
+        id: starter
+        run: |
+          # Evidence handling stays under set +e and never replaces the Maven exit code.
+          set +e
+          stage_dir="$CI_EVIDENCE_ROOT/surefire/starter"
+          # Clear before running so old Surefire XML cannot be mistaken for this stage.
+          rm -rf \
+            smartorm/target/surefire-reports \
+            smartorm-spring-boot-starter/target/surefire-reports \
+            "$stage_dir"
+          stale=0
+          if [ -e smartorm-spring-boot-starter/target/surefire-reports ] || [ -e "$stage_dir" ]; then
+            stale=1
+            echo "::warning::starter: could not clear old Surefire reports; this stage's evidence is marked stale-clear-failed."
+          fi
+          mvn -B \
+            -pl smartorm-spring-boot-starter \
+            -am \
+            -Dtest=SmartOrmAutoConfigurationTest \
+            -Dsurefire.failIfNoSpecifiedTests=false \
+            test
+          status=$?
+          # Preserve only the Starter module reports for this stage.
+          if [ "$stale" -eq 1 ]; then
+            mkdir -p "$stage_dir"
+            echo stale-clear-failed > "$stage_dir/.evidence-status"
+          elif [ -d smartorm-spring-boot-starter/target/surefire-reports ]; then
+            if ! mkdir -p "$stage_dir/smartorm-spring-boot-starter" || \
+               ! cp -a smartorm-spring-boot-starter/target/surefire-reports/. \
+                 "$stage_dir/smartorm-spring-boot-starter/"; then
+              mkdir -p "$stage_dir"
+              echo copy-failed > "$stage_dir/.evidence-status"
+              echo "::warning::starter: failed to preserve Surefire reports; evidence is marked copy-failed."
+            fi
+          fi
+          echo "Preserved starter reports:"
+          find "$stage_dir" -name 'TEST-*.xml' | sort
+          exit $status
 
       - name: Validate MySQL Compose configuration
         run: docker compose -p smartorm-ci -f docker-compose.test.yml config --quiet
@@ -55,21 +123,78 @@ jobs:
         run: docker compose -p smartorm-ci -f docker-compose.test.yml up -d --wait
 
       - name: Run database tests
-        run: >-
-          mvn -B
-          -pl smartorm
-          -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest
-          test
+        id: database
+        run: |
+          # Evidence handling stays under set +e and never replaces the Maven exit code.
+          set +e
+          stage_dir="$CI_EVIDENCE_ROOT/surefire/database"
+          # Clear before running so old Surefire XML cannot be mistaken for this stage.
+          rm -rf smartorm/target/surefire-reports "$stage_dir"
+          stale=0
+          if [ -e smartorm/target/surefire-reports ] || [ -e "$stage_dir" ]; then
+            stale=1
+            echo "::warning::database: could not clear old Surefire reports; this stage's evidence is marked stale-clear-failed."
+          fi
+          mvn -B \
+            -pl smartorm \
+            -Dtest=SmartMapperHookTest,SmartMapperCoreTest,MapperUpdateTest,MapperSelectTest,MapperSelectResultTypeTest,MapperPageTest,MapperJoinTest,MapperInsertTest,MapperDeleteTest \
+            test
+          status=$?
+          if [ "$stale" -eq 1 ]; then
+            mkdir -p "$stage_dir"
+            echo stale-clear-failed > "$stage_dir/.evidence-status"
+          elif [ -d smartorm/target/surefire-reports ]; then
+            if ! mkdir -p "$stage_dir/smartorm" || \
+               ! cp -a smartorm/target/surefire-reports/. "$stage_dir/smartorm/"; then
+              mkdir -p "$stage_dir"
+              echo copy-failed > "$stage_dir/.evidence-status"
+              echo "::warning::database: failed to preserve Surefire reports; evidence is marked copy-failed."
+            fi
+          fi
+          echo "Preserved database reports:"
+          find "$stage_dir" -name 'TEST-*.xml' | sort
+          echo "Overwrite check: db-free XML count after database stage:"
+          find "$CI_EVIDENCE_ROOT/surefire/db-free" -name 'TEST-*.xml' | wc -l
+          echo "database XML count:"
+          find "$stage_dir" -name 'TEST-*.xml' | wc -l
+          exit $status
 
       - name: Package without rerunning tests
+        id: package
         run: mvn -B -DskipTests package
 
-      - name: Upload Surefire reports
+      - name: Write Job Summary from preserved reports
         if: always()
+        continue-on-error: true
+        env:
+          STAGE_DB_FREE: ${{ steps.db_free.outcome }}
+          STAGE_STARTER: ${{ steps.starter.outcome }}
+          STAGE_DATABASE: ${{ steps.database.outcome }}
+        run: |
+          python3 .github/scripts/summarize_surefire_job_summary.py \
+            --evidence-root "$CI_EVIDENCE_ROOT" \
+            --stages db-free,starter,database \
+            --stage-outcomes "db-free=${STAGE_DB_FREE},starter=${STAGE_STARTER},database=${STAGE_DATABASE}" \
+            --out "$CI_EVIDENCE_ROOT/job-summary.md"
+          echo "---- job-summary.md ----"
+          cat "$CI_EVIDENCE_ROOT/job-summary.md"
+
+      - name: Upload per-stage Surefire reports
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: "**/target/surefire-reports/"
+          path: ci-evidence/surefire/
+          if-no-files-found: warn
+
+      - name: Upload Job Summary markdown
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-summary-markdown
+          path: ci-evidence/job-summary.md
           if-no-files-found: warn
 
       - name: Remove disposable MySQL state
