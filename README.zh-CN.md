@@ -142,6 +142,8 @@ SmartORM 现在使用包含 `smartorm` 与合并式 `smartorm-spring-boot-starte
 
 从[文档目录](docs/README.zh-CN.md)进入配置、迁移、架构、安全和验证资料。版本变化见[变更日志](CHANGELOG.md)。
 
+[DeepWiki](https://deepwiki.com/forgottenlab/smartorm) 是外部 AI 辅助知识入口。项目源码与正式文档仍是权威依据。
+
 ## 🗺️ 路线图
 
 当前 2.1.x 开发线已包含最小、经过使用方测试的 Starter foundation。配置元数据、校验、诊断、API 易用性与更深的物理拆分仍是需要单独门禁的路线图事项，不是已交付 API 或发布承诺。详见[路线图](docs/roadmap.zh-CN.md)。

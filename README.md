@@ -142,6 +142,8 @@ SmartORM now uses a parent reactor with `smartorm` and the combined `smartorm-sp
 
 Use the [documentation index](docs/README.md) for setup, migration, architecture, safety and verification. See the [changelog](CHANGELOG.md) for versioned changes.
 
+[DeepWiki](https://deepwiki.com/forgottenlab/smartorm) is an external AI-assisted knowledge entry. The project source and formal documentation remain authoritative.
+
 ## 🗺️ Roadmap
 
 The 2.1.x development line now contains the minimal consumer-tested Starter foundation. Configuration metadata, validation, diagnostics, API-usability work, and any deeper physical split remain separately gated roadmap items rather than delivered APIs or release promises. See the [Roadmap](docs/roadmap.md).
